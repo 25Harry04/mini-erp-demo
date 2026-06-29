@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mini ERP Demo</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            background: #eef2f7;
+            color: #111827;
+        }
+
+        header {
+            background: linear-gradient(135deg, #1d4ed8, #0f172a);
+            color: white;
+            padding: 28px 40px;
+        }
+
+        header h1 { margin: 0; font-size: 34px; }
+        header p { color: #dbeafe; }
+
+        .dashboard { padding: 25px 40px; }
+
+        .toolbar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 22px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 11px 16px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn:hover { background: #1e40af; }
+        .btn-danger { background: #dc2626; }
+        .btn-danger:hover { background: #991b1b; }
+        .btn-warning { background: #f59e0b; }
+        .btn-warning:hover { background: #b45309; }
+        .btn-secondary { background: #64748b; }
+        .btn-secondary:hover { background: #475569; }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 14px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+            min-width: 230px;
+        }
+
+        .stat-card h3 {
+            margin: 0;
+            color: #6b7280;
+            font-size: 15px;
+        }
+
+        .stat-card p {
+            font-size: 30px;
+            margin: 10px 0 0;
+            font-weight: bold;
+            color: #1d4ed8;
+        }
+
+        .section {
+            margin-top: 25px;
+            background: white;
+            padding: 22px;
+            border-radius: 14px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+        }
+
+        .search-box {
+            max-width: 420px;
+            margin-bottom: 14px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+        }
+
+        th {
+            background: #0f172a;
+            color: white;
+            padding: 12px;
+            text-align: left;
+        }
+
+        td {
+            padding: 11px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        tr:hover { background: #f8fafc; }
+
+        .message {
+            margin: 14px 0;
+            padding: 12px;
+            background: #dcfce7;
+            border: 1px solid #86efac;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.65);
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+        }
+
+        .modal {
+            background: white;
+            width: 480px;
+            max-width: 92%;
+            padding: 24px;
+            border-radius: 14px;
+            box-shadow: 0 20px 45px rgba(0,0,0,0.25);
+        }
+
+        .modal h2 { margin-top: 0; }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .top-link {
+            color: white;
+            text-decoration: underline;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Mini ERP Demo</h1>
+    <p>FastAPI + Google Sheets ERP for employee scoring and daily stock tracking.</p>
+    <a class="top-link" href="/docs" target="_blank">Open API Docs</a>
+</header>
+
+<div class="dashboard">
+
+    <div class="toolbar">
+        <button class="btn" onclick="openEmployeeModal()">+ Add Employee</button>
+        <button class="btn" onclick="openStockModal()">+ Add Stock</button>
+        <button class="btn btn-secondary" onclick="loadAllData()">Refresh Data</button>
+    </div>
+
+    <div class="stats">
+        <div class="stat-card">
+            <h3>Total Employees</h3>
+            <p id="employeeCount">0</p>
+        </div>
+        <div class="stat-card">
+            <h3>Total Stock Items</h3>
+            <p id="stockCount">0</p>
+        </div>
+        <div class="stat-card">
+            <h3>Last Action</h3>
+            <p style="font-size:18px;" id="lastAction">Ready</p>
+        </div>
+    </div>
+
+    <div id="messageBox" class="message"></div>
+
+    <div class="section">
+        <h2>Employee Performance</h2>
+        <input class="search-box" id="employeeSearch" placeholder="Search employee..." onkeyup="renderEmployees()">
+        <div id="employeeTable"></div>
+    </div>
+
+    <div class="section">
+        <h2>Stock Records</h2>
+        <input class="search-box" id="stockSearch" placeholder="Search stock item..." onkeyup="renderStock()">
+        <div id="stockTable"></div>
+    </div>
+
+</div>
+
+<div id="employeeModal" class="modal-overlay">
+    <div class="modal">
+        <h2 id="employeeModalTitle">Add Employee</h2>
+        <input type="hidden" id="employee_edit_id">
+        <input id="name" placeholder="Employee Name">
+        <input id="department" placeholder="Department">
+        <select id="task_status">
+            <option value="Completed">Completed</option>
+            <option value="Pending">Pending</option>
+        </select>
+        <div class="modal-actions">
+            <button class="btn btn-secondary" onclick="closeEmployeeModal()">Cancel</button>
+            <button class="btn" onclick="saveEmployee()">Save</button>
+        </div>
+    </div>
+</div>
+
+<div id="stockModal" class="modal-overlay">
+    <div class="modal">
+        <h2 id="stockModalTitle">Add Stock</h2>
+        <input type="hidden" id="stock_edit_id">
+        <input id="item_name" placeholder="Item Name">
+        <input id="opening_stock" placeholder="Opening Stock" type="number">
+        <input id="received" placeholder="Received" type="number">
+        <input id="used" placeholder="Used" type="number">
+        <div class="modal-actions">
+            <button class="btn btn-secondary" onclick="closeStockModal()">Cancel</button>
+            <button class="btn" onclick="saveStock()">Save</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let employees = [];
+    let stockItems = [];
+
+    async function apiCall(url, options = {}) {
+        document.getElementById("lastAction").innerText = "Loading...";
+        const response = await fetch(url, options);
+        const data = await response.json();
+        document.getElementById("lastAction").innerText = "Done";
+        return data;
+    }
+
+    function showMessage(message) {
+        const box = document.getElementById("messageBox");
+        box.innerText = message;
+        box.style.display = "block";
+        setTimeout(() => box.style.display = "none", 3000);
+    }
+
+    function openEmployeeModal() {
+        clearEmployeeForm();
+        document.getElementById("employeeModal").style.display = "flex";
+    }
+
+    function closeEmployeeModal() {
+        document.getElementById("employeeModal").style.display = "none";
+        clearEmployeeForm();
+    }
+
+    function openStockModal() {
+        clearStockForm();
+        document.getElementById("stockModal").style.display = "flex";
+    }
+
+    function closeStockModal() {
+        document.getElementById("stockModal").style.display = "none";
+        clearStockForm();
+    }
+
+    async function saveEmployee() {
+        const id = document.getElementById("employee_edit_id").value;
+
+        const payload = {
+            name: document.getElementById("name").value,
+            department: document.getElementById("department").value,
+            task_status: document.getElementById("task_status").value
+        };
+
+        const url = id ? `/employee/${id}` : "/employee";
+        const method = id ? "PUT" : "POST";
+
+        const result = await apiCall(url, {
+            method: method,
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(payload)
+        });
+
+        closeEmployeeModal();
+        showMessage(result.message || "Employee saved successfully");
+        await loadEmployees();
+    }
+
+    function editEmployee(id) {
+        const emp = employees.find(x => Number(x.EmployeeID) === Number(id));
+        if (!emp) return;
+
+        document.getElementById("employee_edit_id").value = emp.EmployeeID;
+        document.getElementById("name").value = emp.Name;
+        document.getElementById("department").value = emp.Department;
+        document.getElementById("task_status").value = emp.TaskStatus;
+        document.getElementById("employeeModalTitle").innerText = "Edit Employee";
+        document.getElementById("employeeModal").style.display = "flex";
+    }
+
+    async function deleteEmployee(id) {
+        if (!confirm("Are you sure you want to delete this employee?")) return;
+
+        const result = await apiCall(`/employee/${id}`, { method: "DELETE" });
+        showMessage(result.message || "Employee deleted");
+        await loadEmployees();
+    }
+
+    function clearEmployeeForm() {
+        document.getElementById("employee_edit_id").value = "";
+        document.getElementById("name").value = "";
+        document.getElementById("department").value = "";
+        document.getElementById("task_status").value = "Completed";
+        document.getElementById("employeeModalTitle").innerText = "Add Employee";
+    }
+
+    async function saveStock() {
+        const id = document.getElementById("stock_edit_id").value;
+
+        const payload = {
+            item_name: document.getElementById("item_name").value,
+            opening_stock: Number(document.getElementById("opening_stock").value),
+            received: Number(document.getElementById("received").value),
+            used: Number(document.getElementById("used").value)
+        };
+
+        const url = id ? `/stock/${id}` : "/stock";
+        const method = id ? "PUT" : "POST";
+
+        const result = await apiCall(url, {
+            method: method,
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(payload)
+        });
+
+        closeStockModal();
+        showMessage(result.message || "Stock saved successfully");
+        await loadStock();
+    }
+
+    function editStock(id) {
+        const item = stockItems.find(x => Number(x.ItemID) === Number(id));
+        if (!item) return;
+
+        document.getElementById("stock_edit_id").value = item.ItemID;
+        document.getElementById("item_name").value = item.ItemName;
+        document.getElementById("opening_stock").value = item.OpeningStock;
+        document.getElementById("received").value = item.Received;
+        document.getElementById("used").value = item.Used;
+        document.getElementById("stockModalTitle").innerText = "Edit Stock";
+        document.getElementById("stockModal").style.display = "flex";
+    }
+
+    async function deleteStock(id) {
+        if (!confirm("Are you sure you want to delete this stock item?")) return;
+
+        const result = await apiCall(`/stock/${id}`, { method: "DELETE" });
+        showMessage(result.message || "Stock deleted");
+        await loadStock();
+    }
+
+    function clearStockForm() {
+        document.getElementById("stock_edit_id").value = "";
+        document.getElementById("item_name").value = "";
+        document.getElementById("opening_stock").value = "";
+        document.getElementById("received").value = "";
+        document.getElementById("used").value = "";
+        document.getElementById("stockModalTitle").innerText = "Add Stock";
+    }
+
+    async function loadEmployees() {
+        const result = await apiCall("/employees");
+        employees = result.data || [];
+        document.getElementById("employeeCount").innerText = employees.length;
+        renderEmployees();
+    }
+
+    async function loadStock() {
+        const result = await apiCall("/stock");
+        stockItems = result.data || [];
+        document.getElementById("stockCount").innerText = stockItems.length;
+        renderStock();
+    }
+
+    async function loadAllData() {
+        await loadEmployees();
+        await loadStock();
+    }
+
+    function renderEmployees() {
+        const search = document.getElementById("employeeSearch").value.toLowerCase();
+        const filtered = employees.filter(emp =>
+            String(emp.Name).toLowerCase().includes(search) ||
+            String(emp.Department).toLowerCase().includes(search) ||
+            String(emp.TaskStatus).toLowerCase().includes(search)
+        );
+
+        let html = `
+            <table>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Department</th>
+                    <th>Status</th>
+                    <th>Score</th>
+                    <th>Actions</th>
+                </tr>
+        `;
+
+        filtered.forEach(emp => {
+            html += `
+                <tr>
+                    <td>${emp.EmployeeID}</td>
+                    <td>${emp.Name}</td>
+                    <td>${emp.Department}</td>
+                    <td>${emp.TaskStatus}</td>
+                    <td>${emp.Score}</td>
+                    <td>
+                        <button class="btn btn-warning" onclick="editEmployee(${emp.EmployeeID})">Edit</button>
+                        <button class="btn btn-danger" onclick="deleteEmployee(${emp.EmployeeID})">Delete</button>
+                    </td>
+                </tr>
+            `;
+        });
+
+        html += "</table>";
+        document.getElementById("employeeTable").innerHTML = html;
+    }
+
+    function renderStock() {
+        const search = document.getElementById("stockSearch").value.toLowerCase();
+        const filtered = stockItems.filter(item =>
+            String(item.ItemName).toLowerCase().includes(search)
+        );
+
+        let html = `
+            <table>
+                <tr>
+                    <th>ID</th>
+                    <th>Item</th>
+                    <th>Opening</th>
+                    <th>Received</th>
+                    <th>Used</th>
+                    <th>Closing</th>
+                    <th>Actions</th>
+                </tr>
+        `;
+
+        filtered.forEach(item => {
+            html += `
+                <tr>
+                    <td>${item.ItemID}</td>
+                    <td>${item.ItemName}</td>
+                    <td>${item.OpeningStock}</td>
+                    <td>${item.Received}</td>
+                    <td>${item.Used}</td>
+                    <td>${item.ClosingStock}</td>
+                    <td>
+                        <button class="btn btn-warning" onclick="editStock(${item.ItemID})">Edit</button>
+                        <button class="btn btn-danger" onclick="deleteStock(${item.ItemID})">Delete</button>
+                    </td>
+                </tr>
+            `;
+        });
+
+        html += "</table>";
+        document.getElementById("stockTable").innerHTML = html;
+    }
+
+    window.onload = loadAllData;
+</script>
+
+</body>
+</html>
